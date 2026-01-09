@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hacker App - Admin Controlled</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-red: #ff003c;
+            --neon-green: #0aff00;
+            --bg-color: #050505;
+            --security-bg: #101c2e; 
+            --security-text: #aab2bd;
+            --btn-blue: #4a90e2;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; padding: 0; background-color: var(--bg-color); color: white;
+            font-family: 'Orbitron', sans-serif; overflow: hidden; height: 100vh; width: 100vw;
+        }
+
+        /* --- 1. ACTIVATION SCREEN --- */
+        #activationOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--security-bg); z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-family: 'Roboto', sans-serif; padding: 30px; text-align: center;
+        }
+
+        .icon-container { position: relative; margin-bottom: 40px; opacity: 0.6; }
+        .material-icons.large-icon { font-size: 120px; color: #7f8c8d; }
+        .icon-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 180px !important; color: #7f8c8d; font-weight: lighter; }
+
+        .security-title { font-size: 18px; color: white; margin-bottom: 5px; font-weight: 500; }
+        .security-desc { font-size: 14px; color: var(--security-text); line-height: 1.5; margin-bottom: 20px; }
+        .unique-code { font-size: 32px; color: #ff6b6b; font-weight: bold; margin: 10px 0 30px 0; letter-spacing: 2px; }
+
+        .action-area { height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 100%; }
+
+        .check-btn {
+            background-color: var(--btn-blue); color: white; border: none; width: 100%; max-width: 300px;
+            padding: 15px; font-size: 16px; border-radius: 8px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2); transition: background 0.2s;
+        }
+        .check-btn:active { background-color: #357abd; }
+
+        .loader {
+            display: none; border: 4px solid rgba(255, 255, 255, 0.1); border-top: 4px solid white;
+            border-radius: 50%; width: 30px; height: 30px; animation: spinLoader 1s linear infinite; margin-top: 10px;
+        }
+        @keyframes spinLoader { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .error-msg {
+            display: none; color: #ff4444; font-size: 14px; margin-top: 10px; font-weight: bold;
+            animation: shake 0.3s;
+        }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 100% { transform: translateX(0); } }
+
+        /* --- 2. MAIN APP --- */
+        #mainAppContainer { display: none; height: 100vh; width: 100vw; flex-direction: column; position: relative; }
+
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.25; }
+        .app-content { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; }
+        .status-row { display: flex; justify-content: space-between; width: 100%; margin-top: 10px; margin-bottom: 20px; flex-shrink: 0; }
+        .btn-1xbet { border: 1px solid var(--neon-blue); padding: 8px 15px; border-radius: 6px; color: var(--neon-blue); font-weight: bold; font-size: 16px; box-shadow: 0 0 10px rgba(0, 243, 255, 0.4); background: rgba(0, 0, 0, 0.8); cursor: pointer; }
+        .online-status { display: flex; align-items: center; border: 1px solid var(--neon-green); padding: 8px 15px; border-radius: 20px; background: rgba(0,0,0,0.8); box-shadow: 0 0 10px rgba(10, 255, 0, 0.2); }
+        .dot { height: 8px; width: 8px; background-color: var(--neon-green); border-radius: 50%; margin-right: 8px; box-shadow: 0 0 6px var(--neon-green); }
+        .online-text { color: var(--neon-green); font-size: 14px; font-weight: bold; min-width: 80px; text-align: right; }
+        .main-clock { text-align: center; font-size: 50px; font-weight: bold; color: white; text-shadow: 0 0 15px rgba(255, 255, 255, 0.8); margin: 10px 0 30px 0; flex-shrink: 0; }
+        
+        .circle-wrapper { flex-grow: 1; display: flex; align-items: center; justify-content: center; width: 100%; padding-bottom: 80px; }
+        
+        .glowing-circle { 
+            width: 290px; height: 290px; border-radius: 50%; border: 3px solid var(--neon-blue); 
+            box-shadow: 0 0 20px var(--neon-blue), inset 0 0 20px var(--neon-blue); 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); position: relative; 
+        }
+
+        .glowing-circle::before { content: ''; position: absolute; top: -5px; left: -5px; right: -5px; bottom: -5px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--neon-blue); animation: spin 3s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* PREDICTION TEXT STYLE */
+        .prediction-text { 
+            font-size: 55px;
+            color: var(--neon-red); 
+            font-weight: 900; 
+            text-shadow: 0 0 20px var(--neon-red); 
+            white-space: nowrap;
+        }
+
+        /* Fast Blinking Animation Class */
+        .blinking-active {
+            animation: sharpFlash 0.5s infinite;
+        }
+
+        @keyframes sharpFlash {
+            0%, 49% { opacity: 1; text-shadow: 0 0 20px red; }
+            50%, 100% { opacity: 0.1; text-shadow: none; }
+        }
+
+        .hacker-desk { position: absolute; bottom: 20px; left: 20px; width: 140px; height: 80px; z-index: 10; border: 2px solid var(--neon-red); box-shadow: 0 0 20px rgba(255, 0, 60, 0.5); border-radius: 8px; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; padding: 5px; }
+        .monitor-setup { display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+        .monitor { background: #111; border: 1px solid #333; border-radius: 2px; overflow: hidden; position: relative; }
+        .monitor.left, .monitor.right { width: 30px; height: 40px; transform: skewY(5deg); }
+        .monitor.right { transform: skewY(-5deg); }
+        .monitor.center { width: 50px; height: 50px; z-index: 2; border: 1px solid #555; }
+        .screen-code { color: var(--neon-red); font-size: 5px; font-family: monospace; line-height: 6px; white-space: pre-wrap; word-break: break-all; position: absolute; left: 0; width: 100%; animation: scrollUp 4s linear infinite; }
+        @keyframes scrollUp { 0% { top: 100%; transform: translateY(0); } 100% { top: -200%; transform: translateY(0); } }
+        
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.95); z-index: 2000; overflow-y: auto; flex-direction: column; align-items: center; padding: 20px; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .close-btn { position: absolute; top: 20px; right: 20px; color: white; font-size: 35px; font-weight: bold; cursor: pointer; background: none; border: none; }
+        .promo-img { width: 100%; max-width: 400px; border-radius: 10px; border: 2px solid var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); margin-top: 40px; margin-bottom: 20px; }
+        .blinking-text-container { text-align: center; margin-bottom: 20px; font-family: sans-serif; line-height: 1.6; }
+        .glow-blink { color: white; font-size: 16px; font-weight: bold; animation: redBlink 0.8s infinite alternate; }
+        .promo-code { display: block; margin-top: 10px; font-size: 22px; font-weight: 900; animation: redBlink 0.5s infinite alternate; }
+        @keyframes redBlink { 0% { text-shadow: none; color: rgba(255, 255, 255, 0.5); } 100% { text-shadow: 0 0 10px red, 0 0 20px red; color: #ffcccc; } }
+        .audio-player-btn { background-color: var(--neon-red); color: white; border: none; padding: 10px 25px; border-radius: 50px; font-size: 18px; display: flex; align-items: center; gap: 10px; cursor: pointer; box-shadow: 0 0 20px rgba(255, 0, 60, 0.6); margin-bottom: 30px; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. ACTIVATION SECURITY SCREEN -->
+    <div id="activationOverlay">
+        <div class="icon-container">
+            <i class="material-icons large-icon">point_of_sale</i>
+            <i class="material-icons icon-overlay">block</i>
+        </div>
+
+        <div class="security-title">
+            New device activation<br>
+            for EPOS No. <span id="eposNumber">...</span>
+        </div>
+
+        <div class="security-desc">
+            <p>For security purposes, please contact your account manager and use this unique activation code:</p>
+            <div class="unique-code" id="activationCode">...</div>
+        </div>
+
+        <div class="action-area">
+            <button id="btnCheck" class="check-btn" onclick="triggerCheck()">Check</button>
+            <div id="loader" class="loader"></div>
+            <div id="errorMsg" class="error-msg">EPOS Inactive</div>
+        </div>
+    </div>
+
+    <!-- 2. MAIN HACKER APP -->
+    <div id="mainAppContainer">
+        <canvas id="matrixCanvas"></canvas>
+        <div class="app-content">
+            <div class="status-row">
+                <div class="btn-1xbet" onclick="openModal()">1XBET</div>
+                <div class="online-status">
+                    <div class="dot"></div>
+                    <div class="online-text">Online <span id="onlineCount">95432</span></div>
+                </div>
+            </div>
+            <div class="main-clock" id="mainClock">10:12:26</div>
+            
+            <div class="circle-wrapper">
+                <div class="glowing-circle">
+                    <div class="prediction-text" id="predictionText">Wait...</div>
+                </div>
+            </div>
+
+            <div class="hacker-desk">
+                <div class="monitor-setup">
+                    <div class="monitor left"><div class="screen-code">01011001 AX-4432 HACKING.. ERROR</div></div>
+                    <div class="monitor center"><div class="screen-code">CONNECTING SERVER... ROOT_ACCESS GRANTED...</div></div>
+                    <div class="monitor right"><div class="screen-code">XY-99 TRACE:ON IP:192.1 PROXY ACTIVE</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL -->
+        <div id="infoModal" class="modal-overlay">
+            <button class="close-btn" onclick="closeModal()">X</button>
+            <img src="https://i.postimg.cc/4yzhPwv5/IMG-20260108-WA0007.jpg" alt="Winup7 Promo" class="promo-img">
+            <div class="blinking-text-container">
+                <p class="glow-blink">
+                    හැමදාම පරදින එක නවත්තමු! 🛑 1xBet Crash Game එකේ රහස මෙන්න. 
+                    අදම WINUP7 කෝඩ් එකෙන් රෙජිස්ටර් වෙලා වෙනස වටහාගන්න. දිනුම ෂුවර්! 😎💰
+                </p>
+                <span class="promo-code glow-blink">Promo Code - WINUP7</span>
+            </div>
+            <button class="audio-player-btn" onclick="playVoice()">
+                <i class="material-icons">play_circle_filled</i> Play Voice
+            </button>
+            <audio id="promoVoice">
+                <source src="https://media.vocaroo.com/mp3/174fhu3TAJNW" type="audio/mp3">
+            </audio>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT & FIREBASE -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, get, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDxI6hD4C0tYzi6FACeLmZL3rb0rdwzEx0",
+            authDomain: "new2-5ca94.firebaseapp.com",
+            databaseURL: "https://new2-5ca94-default-rtdb.firebaseio.com",
+            projectId: "new2-5ca94",
+            storageBucket: "new2-5ca94.firebasestorage.app",
+            messagingSenderId: "588620868466",
+            appId: "1:588620868466:web:b29db884674ea9d677cbeb"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Global Variables for Logic
+        let deviceId = localStorage.getItem('deviceId');
+        let currentStatus = 'locked';
+        let randomInterval = null; 
+        let adminSignalTimeout = null;
+
+        // --- DEVICE INITIALIZATION ---
+        async function initDevice() {
+            if (!deviceId) {
+                deviceId = 'user_' + Math.floor(Math.random() * 1000000000);
+                localStorage.setItem('deviceId', deviceId);
+                
+                const epos = Math.floor(1000000 + Math.random() * 9000000);
+                const code = Math.floor(1000 + Math.random() * 9000);
+
+                await set(ref(db, 'users/' + deviceId), {
+                    epos: epos,
+                    code: code,
+                    status: 'locked',
+                    timestamp: Date.now()
+                });
+            }
+
+            // Listen for User Status
+            const userRef = ref(db, 'users/' + deviceId);
+            onValue(userRef, (snapshot) => {
+                const data = snapshot.val();
+                
+                if (!data) {
+                    localStorage.clear(); 
+                    location.reload();    
+                    return;
+                }
+
+                document.getElementById('eposNumber').innerText = data.epos;
+                document.getElementById('activationCode').innerText = data.code;
+                currentStatus = data.status;
+
+                // Auto Login if Active
+                if (currentStatus === 'active') {
+                    showApp();
+                }
+            });
+        }
+
+        initDevice();
+
+        // --- BUTTON CLICK LOGIC ---
+        window.triggerCheck = function() {
+            const btn = document.getElementById('btnCheck');
+            const loader = document.getElementById('loader');
+            const errorMsg = document.getElementById('errorMsg');
+
+            btn.style.display = 'none';
+            loader.style.display = 'block';
+            errorMsg.style.display = 'none';
+
+            setTimeout(() => {
+                loader.style.display = 'none'; 
+                if (currentStatus === 'active') {
+                    showApp();
+                } else {
+                    errorMsg.style.display = 'block'; 
+                    btn.style.display = 'block'; 
+                }
+            }, 2000);
+        }
+
+        function showApp() {
+            const lockScreen = document.getElementById('activationOverlay');
+            if (lockScreen.style.display !== 'none') {
+                lockScreen.style.display = 'none';
+                document.getElementById('mainAppContainer').style.display = 'flex';
+                startAppFeatures(); 
+            }
+        }
+
+        // --- HACKER APP FEATURES ---
+        let appStarted = false; 
+        function startAppFeatures() {
+            if (appStarted) return;
+            appStarted = true;
+
+            // Matrix
+            const canvas = document.getElementById('matrixCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴッン';
+            const fontSize = 16;
+            const columns = canvas.width/fontSize;
+            const rainDrops = Array(Math.ceil(columns)).fill(1);
+            const draw = () => {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0F0'; 
+                ctx.font = fontSize + 'px monospace';
+                for(let i = 0; i < rainDrops.length; i++) {
+                    const text = katakana.charAt(Math.floor(Math.random() * katakana.length));
+                    ctx.fillText(text, i*fontSize, rainDrops[i]*fontSize);
+                    if(rainDrops[i]*fontSize > canvas.height && Math.random() > 0.975) rainDrops[i] = 0;
+                    rainDrops[i]++;
+                }
+            };
+            setInterval(draw, 30);
+
+            // --- ADMIN SIGNAL LISTENER ---
+            const signalRef = ref(db, 'admin_signal');
+            onValue(signalRef, (snapshot) => {
+                const data = snapshot.val();
+                if(!data) {
+                    startRandomLogic();
+                    return;
+                }
+
+                const now = Date.now();
+                const signalTime = data.timestamp;
+                const timeDiff = now - signalTime;
+
+                // If signal is fresh (less than 2 mins old)
+                if (timeDiff < 120000) {
+                    // STOP Random Mode
+                    if (randomInterval) clearInterval(randomInterval);
+                    
+                    // Show Admin Signal
+                    updateUI(data.next_odd, true);
+
+                    // Set timeout to revert
+                    if (adminSignalTimeout) clearTimeout(adminSignalTimeout);
+                    adminSignalTimeout = setTimeout(() => {
+                        startRandomLogic();
+                    }, 120000 - timeDiff);
+                } else {
+                    // Signal Expired
+                    startRandomLogic();
+                }
+            });
+
+            // Clocks & Count
+            function updateClocks() {
+                const now = new Date();
+                const h = String(now.getHours()).padStart(2, '0');
+                const m = String(now.getMinutes()).padStart(2, '0');
+                const s = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('mainClock').innerText = `${h}:${m}:${s}`;
+            }
+            setInterval(updateClocks, 1000); updateClocks();
+
+            setInterval(() => {
+                document.getElementById('onlineCount').innerText = Math.floor(Math.random() * (900000 - 90000 + 1)) + 90000;
+            }, 2000);
+        }
+
+        // --- LOGIC: RANDOM vs ADMIN ---
+        let isRandomRunning = false;
+
+        function startRandomLogic() {
+            // Avoid double interval
+            if (isRandomRunning) return; 
+            isRandomRunning = true;
+
+            // Run normal prediction
+            manageOdds();
+            
+            // Start Loop
+            if (randomInterval) clearInterval(randomInterval);
+            randomInterval = setInterval(manageOdds, 120000);
+        }
+
+        function manageOdds() {
+            const storedOdd = localStorage.getItem('savedOdd');
+            const storedTime = localStorage.getItem('updateTime');
+            const now = Date.now();
+
+            if (storedOdd && storedTime && now < parseInt(storedTime)) {
+                // Restore old odd
+                updateUI(storedOdd, false);
+            } else {
+                // Generate new odd
+                let min = 2.00; let max = 19.00;
+                let randomOdd = (Math.random() * (max - min) + min).toFixed(2);
+                
+                localStorage.setItem('savedOdd', randomOdd);
+                localStorage.setItem('updateTime', Date.now() + 120000);
+                
+                updateUI(randomOdd, false);
+            }
+        }
+
+        function updateUI(value, isAdmin) {
+            const textElement = document.getElementById('predictionText');
+            
+            // Reset Blink
+            textElement.classList.remove('blinking-active');
+            
+            // Set Text (Add 'x' automatically)
+            textElement.innerText = `${value}x`;
+
+            // If Admin, update local storage so it persists on refresh too
+            if(isAdmin) {
+                localStorage.setItem('savedOdd', value);
+                localStorage.setItem('updateTime', Date.now() + 120000); // Rough estimate
+            }
+
+            // Start Blink after 2 seconds
+            setTimeout(() => {
+                textElement.classList.add('blinking-active');
+            }, 2000);
+        }
+
+        // Modal Functions
+        window.openModal = function() { document.getElementById('infoModal').style.display = 'flex'; }
+        window.closeModal = function() { 
+            document.getElementById('infoModal').style.display = 'none'; 
+            const audio = document.getElementById('promoVoice');
+            audio.pause(); audio.currentTime = 0;
+        }
+        window.playVoice = function() { document.getElementById('promoVoice').play(); }
+    </script>
+</body>
+</html>
